@@ -32,6 +32,7 @@ def authorized(header, *, write=False):
 
 READS = (ROUTE,ROUTE+'/batch')
 WRITES = ('/api/import','/api/publish','/api/rollback','/api/signals')
+ROTATION = '/api/rotate'
 
 
 def dispatch(desk, method, path, data=None, authorization=None):
@@ -44,7 +45,7 @@ def dispatch(desk, method, path, data=None, authorization=None):
                 return 200,desk.inspect()
             case '/routes':
                 return 200,{'reads':['GET /healthz','GET /routes','GET /api/state',*['POST '+route for route in READS]],
-                            'operator':['POST '+route for route in WRITES]}
+                            'operator':['POST '+route for route in (*WRITES,ROTATION)]}
     elif method == 'POST':
         if path in READS:
             principal = authorized(authorization)
@@ -54,7 +55,11 @@ def dispatch(desk, method, path, data=None, authorization=None):
         if path in WRITES:
             authorized(authorization,write=True)
             return 200,actions[WRITES.index(path)](record(data,'body'))
-    if path in (*READS,*WRITES,'/healthz','/api/state','/routes'):
+        if path == ROTATION:
+            # 重排读取运营台账中的邀约与履约证据，仅对操作员开放。
+            authorized(authorization,write=True)
+            return 200,desk.rotate(record(data,'body'))
+    if path in (*READS,*WRITES,ROTATION,'/healthz','/api/state','/routes'):
         raise Problem('METHOD_NOT_ALLOWED',status=405)
     raise Problem('ROUTE_NOT_FOUND',status=404)
 

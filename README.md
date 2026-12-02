@@ -20,7 +20,7 @@ PYTHONPATH=src python3 -m fishstalls bootstrap
 PYTHONPATH=src python3 -m fishstalls status
 ```
 
-`bootstrap` 把随附数据写入空台账。`match-stall --input 文件` 读取一条 JSON 查询，`import`、`publish`、`rollback`、`signal` 接受同样的输入方式。`--input -` 从标准输入读取。请求结构见 [接口与数据说明](docs/SPEC.md)。
+`bootstrap` 把随附数据写入空台账。`match-stall --input 文件` 读取一条 JSON 查询，`import`、`publish`、`rollback`、`signal`、`rotate` 接受同样的输入方式。`--input -` 从标准输入读取。请求结构见 [接口与数据说明](docs/SPEC.md)。`rotate` 按有效履约回执重排下一张邀约单（含冷启动保护、证据校验、补报幂等与查询时刻截断），规则见 SPEC 的「履约回执驱动的邀约重排」。
 
 ## 启动服务
 

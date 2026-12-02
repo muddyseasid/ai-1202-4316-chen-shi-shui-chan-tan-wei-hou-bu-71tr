@@ -44,7 +44,22 @@
 | `POST /api/publish` | `expected`, `batch` 或 `aliases` | 对发布头做版本比较，生成新快照。 |
 | `POST /api/rollback` | `expected`, `target` | 保留持续撤回标记与缩小后的授权范围。 |
 | `POST /api/signals` | `event`, `target`, `kind`, `revision`, `at`, `data` | 按目标修订号写入实时事件，重试使用原事件键。 |
+| `POST /api/rotate` | `at`, `min_samples`, `history`, `stall_pool` | 基于有效履约回执重排下一张邀约单的摊位顺序，仅操作员可用。 |
 | `GET /api/state` | 操作员身份 | 查看版本历史和近期响应汇总。 |
+
+## 履约回执驱动的邀约重排
+
+场务员收到有效履约回执后重排下一张邀约单（`POST /api/rotate`，CLI 为 `rotate`）。证据来自已持久化邀约单 `served_requests.rows`（摊位 `key` 与对象修订号 `revision`）与 `outcome` 履约事件（`data.receipt` 回指原邀约单，`data.success` 表示是否守约）。
+
+排序证据遵循以下约束：
+
+1. **冷启动保护（TRAP-61）**：样本数 `samples < min_samples` 的摊位是冷摊，不因爽约降位，统一排在成熟摊位之前；冷摊内部按曝光样本从少到多优先，平局按键名，避免冷门摊因拿不到样本而持续饥饿。
+2. **攒齐后爽约沉底（TRAP-62）**：成熟摊位按 Beta 后验可信率 `(1+honored)/(2+samples)` 降序，反复爽约者可信率低、自然排在后面；平局按键名保证确定性。
+3. **证据校验（TRAP-63）**：回执的 `(邀约单, 摊位)` 必须命中某张原邀约单，且修订号与原邀约一致；对不上的回执进 `excluded`（`RECEIPT_UNKNOWN_OFFER` / `RECEIPT_REVISION_MISMATCH`），不计入排序证据。
+4. **补报幂等（TRAP-64）**：幂等单位是 `(邀约单, 摊位)`，同一邀约同一摊位的一次履约无论补报、重试多少次都只计一次；相同事件键重投直接短路，不同邀约单（多轮）里的同摊履约各自独立累计。
+5. **时间截断（TRAP-65）**：以请求时刻 `at` 为界，晚于该时刻上报的回执（SQL 层 `observed_at <= at` 与引擎层双重截断）不能改写那次排位。
+
+响应 `order` 给出下一张邀约单的摊位顺序，`evidence` 给出每个摊位的样本数、守约/爽约数、可信率与冷摊标记，`excluded` 列出未采纳回执及原因。
 
 发布响应的 `impact` 下用 `available_by_vendor_type` 展示本版业务目录。运行状态的 `traffic.seller_invites` 汇总近期查询中实际出具的结果和拒绝原因。
 

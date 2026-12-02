@@ -13,6 +13,7 @@
 | M5 | 业务裁决 | 把候选裁决为可接受或排除，记录业务依据和必要的数值。 | `src/fishstalls/mutual_offer/service.py`、`src/fishstalls/mutual_offer/offer_rules.py` | `tests/test_policy.py` |
 | M6 | 线上事件 | 把停用、授权、观测和预约事件绑定在对象修订与生效时刻上。 | `src/fishstalls/host_acceptance/service.py`、`src/fishstalls/host_acceptance/fold.py` | `tests/test_events.py` |
 | M7 | 响应记录 | 记载查询序号与裁决，产生可对账的结果及操作证据。 | `src/fishstalls/standby_invite/service.py`、`src/fishstalls/standby_invite/present.py` | `tests/test_receipt.py` |
+| M8 | 履约重排 | 以有效履约回执为证据重排邀约顺序，带冷启动保护、证据校验、幂等与时间截断。 | `src/fishstalls/invite_rotation/rotation.py`、`src/fishstalls/invite_rotation/service.py` | `tests/test_rotation.py`、`tests/test_rotation_service.py`、`tests/test_rotation_route.py` |
 
 ## 运行约束与回归验证
 
@@ -28,5 +29,10 @@
 | TRAP-50 | 两条召回路径分数级差过大 | 采用秩融合，缩放后排序一致 | `src/fishstalls/stall_neighborhood/postings.py` | `tests/test_recall.py::TestRecall::test_rank_fusion_is_invariant_under_channel_scaling` |
 | TRAP-53 | 同批次其余请求有不同长度 | 按请求独立构造和裁决候选 | `src/fishstalls/standby_invite/service.py` | `tests/test_receipt.py::TestReceipt::test_mixed_batch_matches_single_request` |
 | TRAP-54 | 词典更新时旧检索条目被复用 | 联动更新各阶段版本与输入指纹 | `src/fishstalls/market_sessions/service.py` | `tests/test_receipt.py::TestReceipt::test_revision_invalidates_every_stage_and_returns_from_new_process` |
+| TRAP-61 | 冷门摊样本不足就被爽约降位，陷入无样本饥饿 | 样本未达阈值的冷摊不参与降位，统一前置并按曝光少者优先 | `src/fishstalls/invite_rotation/rotation.py` | `tests/test_rotation.py::TestRotation::test_cold_stalls_protected_from_noshow_demotion` |
+| TRAP-62 | 攒齐样本后反复爽约的摊仍排在前面 | 成熟摊按 Beta 后验可信率排序，反复爽约自然沉底 | `src/fishstalls/invite_rotation/rotation.py` | `tests/test_rotation.py::TestRotation::test_repeated_noshow_sinks_after_samples_accumulate` |
+| TRAP-63 | 回执对不上原邀约单的摊位或修订号 | 校验 `(邀约单,摊位)` 与修订号，不符者进 `excluded` 不计数 | `src/fishstalls/invite_rotation/rotation.py` | `tests/test_rotation.py::TestRotation::test_receipt_with_wrong_revision_is_excluded` |
+| TRAP-64 | 补报重试重复计算同一邀约同摊履约 | 以 `(邀约单,摊位)` 为幂等单位，同事件键重投直接短路 | `src/fishstalls/invite_rotation/rotation.py` | `tests/test_rotation.py::TestRotation::test_retry_and_backfill_do_not_double_count` |
+| TRAP-65 | 晚于查询时刻上报的回执改写历史排位 | 按 `as_of` 截断（SQL 与引擎两层），晚到回执不参与当次排位 | `src/fishstalls/invite_rotation/service.py` | `tests/test_rotation_service.py::TestRotationService::test_late_and_mismatched_receipts_are_excluded` |
 
 变动的完整示例在 `sample_data/stall-openings.json`。依次执行登记、发布、正常查询、线上事件、退化查询、增量发布及回滚，由 `demo` 在独立台账重放。

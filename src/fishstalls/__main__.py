@@ -15,7 +15,7 @@ from .domain import replay, sample_document
 
 def parser():
     operations = [('import',Desk.stage),('publish',Desk.release),('rollback',Desk.restore),('signal',Desk.update),
-                  (COMMAND,Desk.lookup)]
+                  ('rotate',Desk.rotate),(COMMAND,Desk.lookup)]
     tools = argparse.ArgumentParser(description=TITLE)
     tools.add_argument('--db',default=os.environ.get('DESK_DB') or 'state/catalog.sqlite3')
     items = tools.add_subparsers(dest='activity',required=True)

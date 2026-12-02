@@ -5,6 +5,7 @@ from .stall_neighborhood import service as finder
 from .mutual_offer import service as review
 from .host_acceptance import service as signals
 from .standby_invite import service as results
+from .invite_rotation import service as rotation
 from .domain import MARKET, FIELD_RULES
 from .primitives import Principal, Problem, RequestFrame, integer, key, moment, record, vector
 from .store import Store
@@ -61,6 +62,10 @@ class Desk:
 
     def update(self, message):
         return self.write(lambda tx:signals.write(tx,message,versions.head(tx)))
+
+    def rotate(self, message):
+        with self.store.transaction() as conn:
+            return rotation.plan_next(conn, message)
 
     def lookup(self, message, reader):
         return self.write(lambda tx:calculate(tx,versions.head(tx),reader,message))
